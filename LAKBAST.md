@@ -2,12 +2,31 @@
 
 Este fork adapta Taste Skill a webs de clientes con una identidad o datos ya definidos. Conserva los cambios cerca de los scripts y las instrucciones originales para facilitar la integración de upstream.
 
+Prepara el [brief mínimo](#brief-mínimo) al iniciar una web en modo cliente.
+
 ## Qué cambia
 
 - Los datos del brief se publican completos. El gate guarda `--address-allow` y pasa la lista al checker en cada ronda.
 - Las decisiones de cliente se respetan y se marcan como `client` en la línea 2 del plan. El sorteo habitual cubre los huecos.
 - `start.mjs brand` admite familias de Google Fonts del cliente. `start.mjs css` admite las mismas opciones para combinarlas con una paleta sorteada.
 - `.taste-skill/client.json` registra los IDs de los momentos fijados por el cliente para que los checkers los reconozcan.
+
+## Brief mínimo
+
+Completa siempre `Kind` y `Trade` con los valores que debe usar la build. Anota los datos
+del cliente tal como deben publicarse y marca los que falten como «no facilitado».
+
+```text
+Cliente / nombre comercial:
+Kind (software, gaming, tech, product, service o place):
+Trade (p. ej., garage, barber o bakery):
+Qué ofrece y a quién:
+Acción principal y destino (enlace o contacto):
+Dirección completa, teléfono, correo y horario:
+Servicios, precios y demás datos confirmados:
+Logo, fotos y otros archivos del cliente:
+Decisiones de diseño fijadas por el cliente:
+```
 
 ## Actualizar desde upstream
 
@@ -19,7 +38,7 @@ git fetch upstream && git merge upstream/main
 
 ## Ejemplo
 
-> Taller Mirlo. Kind `service`, acción principal «Reservar una reparación». Dirección ficticia
+> Taller Mirlo. Kind `service`, trade `bike`, acción principal «Reservar una reparación». Dirección ficticia
 > de ejemplo «Calle del Mirlo 42, 28013 Madrid», teléfono de ejemplo «+1 202 555 0142».
 > Fondo `#f8f2e8`, tinta `#221f1b`, acento `#9c392d`. Titulares en Playfair Display 600,
 > texto en Source Sans 3. Héroe split, nav `nav-split`, logo `mirlo.svg`, botones `pill`,
