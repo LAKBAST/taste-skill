@@ -82,8 +82,9 @@ under the h2). A place sets `--t-h2: clamp(24px, .762vw + 21px, 32px)`.
 - **Words on a photograph** only in the hero and one closing band, on tech, product and service, on
   a crop whose calm part is dark and empty at the phone crop too, or on a solid box; no scrim or
   gradient over a photograph; never on a place.
-- **Never violet or lavender:** a token whose OKLCH hue falls between about 270 and 330 degrees is
-  turned to 255 (blue) or 345 (rose), whichever is nearer; a deal that returns violet is dealt again.
+- **Keep the client's colours.** For other colours, turn an OKLCH hue between about 270 and 330
+  degrees (violet or lavender) to 255 (blue) or 345 (rose), whichever is nearer. Draw again if a
+  dealt palette returns violet.
 
 ## Radius and buttons
 

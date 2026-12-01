@@ -245,16 +245,20 @@ once on load like every hero (`motion.md`, The hero's entrance); no moment in th
 
 ## 5. Type
 
-- **Dealt, never picked:** `start.mjs deal --page <kind>` deals three Google pairings for the
+- **Type missing from the brief:** `start.mjs deal --page <kind>` deals three Google pairings for the
   kind; take the first (the next only when the first clashes with the client's own logo or
   photographs, or the hero's stress test fails `hero-lines`), then `start.mjs css --page <kind>`. A `word` or
   `editorial` hero needs a face with a weight or width axis: deal with `--axis`. Every pairing a
   kind can be dealt, with its exact Google Fonts link: `start.mjs types --page <kind>`.
-  `library/type.json` is the one source of every face, weight, tracking and `--ly-scale`: keep the
+  `library/type.json` supplies the dealt faces and their metrics. Keep the
   `:root` block as start.mjs prints it. (`assets/layout/fonts.html` reads type.json and shows every
   pairing; a hero demo's face is a specimen, not a source.) Load from Google
   Fonts with `display=swap`; a fallback face never shows (`font-load` warns a family that
   never loaded).
+- **Client type:** use the families and display weight specified in the brief, including those
+  outside the library. Pass `--display` and `--text` to `start.mjs brand` or `start.mjs css` for
+  client Google Fonts. Both accept `--display-weight` and `--mono`, and an optional `--type` for
+  base metrics. Apply the pairing and weight defaults below to choices the brief leaves open.
 - One family, or a display face plus a text face with fixed jobs; never three; at most four font
   files. Never Inter, Roboto, Open Sans, Lato, Montserrat, Poppins, Space Grotesk, Plus Jakarta Sans
   or the system look.
