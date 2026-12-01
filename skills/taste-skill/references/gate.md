@@ -8,7 +8,7 @@ checks that matter, lists what is open, and counts rounds, so a build iterates f
 At step 1, before any page exists:
 
 ```bash
-node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what is sold>" --primary "<main action>"
+node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what is sold>" --primary "<main action>" --address-allow "<full address>|<phone>"
 ```
 
 - A framework build names what a browser can open: its dev server's URL (`--start http://localhost:5173/`,
@@ -17,8 +17,10 @@ node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what
   The gate opens only a local page: a file, or a URL on `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`
   or `*.test`.
 - `--start` on a build whose rounds are still open does not reset them: it only updates the page, URL,
-  root, kind, category and primary it checks. `--start --new` begins a new build. `--rounds N` (3 by
+  root, kind, category, primary action and contact list it checks. `--start --new` begins a new build. `--rounds N` (3 by
   default) is set only when a build begins.
+- Use `--address-allow` for the supplied contact details, separated by `|`. A normal manual round
+  can replace the stored list, and an empty string clears it. Omit the flag to keep the stored list.
 - `start.mjs deal` arms the folder as well when no build is open there; `css` and `brand` never do.
 
 ## What it does
@@ -31,7 +33,7 @@ node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what
   file, else the `index.html` of the only folder below that has one.
 - **The checks**, one at a time, each in its own headless Chrome with a fresh profile:
   `consistency.mjs --quick --widths 1440,390` (with the kind the page declares, else the marker's, and its category, primary and
-  root, as step 6 runs it) and `assets/layout/check.mjs --sizes 1440x900,390x844`. The consistency run includes
+  root, stored contact list and client moment IDs from `.taste-skill/client.json`) and `assets/layout/check.mjs --sizes 1440x900,390x844`. The consistency run includes
   `empty-area` (a section over 35% empty inside its container WARNs, over 50% FAILs) and the `basics`
   block (names, alt, labels, heading order, the Tab walk, lang, head tags, map links, assumed facts):
   their FAILs block like the others; their WARNs (skip-link, share-meta, action-repeat at two,

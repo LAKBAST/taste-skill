@@ -15,6 +15,9 @@ on the section's photograph (`--fits section --photo`, dealt again with `--exclu
 when it gives `photo-chapters`), or, with no photograph, `word-highlight` in a one-screen statement
 section of its own, so the page is four screens.
 
+The pools below apply to deals. Use moments fixed in the brief and record their `data-moment` IDs
+in `.taste-skill/client.json` (SKILL.md, step 4).
+
 | page kind | dealt from | look |
 |---|---|---|
 | place (cafe, bakery, guesthouse, shop, gym; a studio with a door is passed as `--page place`, since `--page studio` reads as service) | `photo-chapters`, `picture-develops` (film), `word-highlight` | photographs and type |
@@ -56,8 +59,8 @@ node <skill>/scripts/moments.mjs pick --page <kind> --count 1|2 --fits section,s
   the photo moments drop out and a long page cannot be dealt two.
 - **`--fits section,statement`:** a statement is a section of its own, so the letters, liquid type,
   word-highlight and the counter come only with it; `section` alone deals none of them.
-- **No kind needs `--exclude`:** each pool is what lists the kind in `meta.json` (the short page's
-  `photo-chapters`, above, is the one case).
+- **`--exclude`** skips fixed client IDs when filling a remaining slot, or `photo-chapters`
+  on the short page above. Each pool comes from `meta.json`.
   `picture-develops` is dealt only in its film look, on place, product and service; its halftone
   look stays in the kit as `data-moment-opts='{"look": "print"}'` with its print-shop demo, never
   dealt. A dealt scene's twins and avoidMoments are left out by `--scene <id>` itself.

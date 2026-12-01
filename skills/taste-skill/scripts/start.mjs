@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
   taste-skill start.mjs - deals colours and type, then prints the Google Fonts link, the six stylesheet links
-  and the :root block. library/type.json is the one source of every face, weight, tracking and size.
+  and the :root block. library/type.json supplies the dealt faces and the base metrics for client fonts.
 
   node scripts/start.mjs deal --page <kind> --trade <trade> [--history .taste-skill/history.json] [--dark|--light] [--axis]
-                               [--types-only] [--no-recent]
+                               [--types-only|--palettes-only] [--no-recent]
       three palettes and three type pairings for that kind of page, at random, away from the recent ones,
       weighted by how well each face suits the kind (the Figma and x.ai faces first on tech and software).
       --page is required (--trade alone names it: a cafe is a place, a law firm a service). --trade deals
@@ -28,6 +28,8 @@
       is not on the kind's list stops (exit 2) unless --force.
   node scripts/start.mjs brand --page <kind> --bg "#.." --ink "#.." --accent "#.." [--surface "#.."] [--muted "#.."] --type <id>
       the same block from a client's own colours
+  For brand or css, --display "<family>" --text "<family>" [--display-weight <n>] [--mono "<family>"]
+      loads the client's Google Fonts. --type is optional and supplies base metrics only.
   node scripts/start.mjs types --page <kind>
       every pairing the kind can be dealt, with its exact Google Fonts link
 
@@ -40,7 +42,7 @@
       Place (people come to it) ..................................... place
   tech, software and gaming take display 500 and a mono face (the UI fragments use it as --font-mono).
   A product page prints a mono only with --mono (an app or code is shown); service and place never.
-  Every face is on Google Fonts and every printed value comes from type.json: keep the block as printed.
+  Dealt faces are on Google Fonts and their metrics come from type.json: keep the block as printed.
   Weights: display 400 (500 on tech, software and gaming), text 400, 500 for buttons, labels, card titles
   and strong; 600 is loaded only for the nav's initial tile (system.css), never 700 or 800. A static face
   such as Instrument Serif has one weight: set that tile in var(--display-weight). --kind is the same
@@ -252,7 +254,7 @@ const inferPage = t => (t.place && !Object.values(t.kinds || {}).some(n => n > 0
   : PAGES.filter(p => p !== 'place').sort((a, b) => ((t.kinds || {})[b] || 0) - ((t.kinds || {})[a] || 0))[0];
 // a Google mono when a face has none of its own (tech pages, or --mono)
 const DEFAULT_MONO = { family: 'JetBrains Mono', w: [400, 500] };
-const monoOf = t => (!placePage && !opt('no-mono') && (techPage || opt('mono'))) ? (t.mono || DEFAULT_MONO) : null;
+const monoOf = t => t.clientMono || ((!placePage && !opt('no-mono') && (techPage || opt('mono'))) ? (t.mono || DEFAULT_MONO) : null);
 
 // the Google Fonts CSS2 link: one request, the exact axes, display=swap
 const axisVal = r => (r[0] === r[1] ? String(r[0]) : r[0] + '..' + r[1]);
@@ -278,20 +280,20 @@ function fontLink(t) {
   add(monoOf(t), false);
   const parts = [];
   for (const [name, e] of fam) {
-    const nm = name.replace(/ /g, '+');
+    const nm = encodeURIComponent(name).replace(/%20/g, '+');
     if (e.variable) {
       const keys = Object.keys(e.axes).sort(axisOrder);
       parts.push(`${nm}:${keys.join(',')}@${keys.map(k => axisVal(e.axes[k])).join(',')}`);
-    } else if (e.statics.size) parts.push(`${nm}:wght@${[...e.statics].sort().join(';')}`);
+    } else if (e.statics.size) parts.push(`${nm}:wght@${[...e.statics].sort((a, b) => a - b).join(';')}`);
     else parts.push(nm);
   }
   return 'https://fonts.googleapis.com/css2?' + parts.map(p => 'family=' + p).join('&') + '&display=swap';
 }
 
 const stack = (f, serif) => `"${f.family}", ${serif ? 'Georgia, serif' : 'system-ui, sans-serif'}`;
-function typeVars(t) {
+function typeVars(t, displayWeight) {
   const clamp = v => Math.max(-0.045, Math.min(0, v));
-  const w = Math.max(400, Math.min(techPage ? 500 : 400, weightOf(t) || 400));
+  const w = displayWeight ?? Math.max(400, Math.min(techPage ? 500 : 400, weightOf(t) || 400));
   const serif = t.class === 'serif' || t.class === 'slab';
   return {
     w, tr: clamp(t.display.tracking), trXl: clamp(t.display.trackingXl ?? t.display.tracking),
@@ -389,7 +391,8 @@ const histFile = opt('history', '.taste-skill/history.json');
 
 if (cmd === 'deal') {
   const h = readHistory(histFile);
-  const tys = dealTypes(h, { axis: !!opt('axis') });
+  const palettesOnly = opt('palettes-only');
+  const tys = palettesOnly ? [] : dealTypes(h, { axis: !!opt('axis') });
   if (!opt('types-only')) {
     let pals = palettes;
     if (!techPage && page) pals = pals.filter(p => !color.isDark(p.bg)); // dark pages are tech only
@@ -424,29 +427,43 @@ if (cmd === 'deal') {
       writeRecent(recent);
     }
   }
-  console.log(`TYPE for ${page}${placePage && PLACE_GROUP[trade] ? ` (${TRADE_NAME[trade]}: ${GROUPS[PLACE_GROUP[trade]]} first)` : ''} (take the first; all Google Fonts; headlines ${techPage ? '400 or 500' : '400'}, text 400, 500 for buttons and labels; sentence case, sizes come from system.css):`);
-  for (const t of tys) console.log(describe(t, false));
-  if (!tys.length) console.log('  (no pairing matches; drop --axis)');
-  h.dealt = [...(h.dealt || []), ...tys.map(t => t.id)].slice(-30);
-  if (!opt('no-record')) writeHistory(histFile, h);
-  if (!opt('axis') && !placePage) console.log('  (a word or editorial hero needs a weight or width axis: deal again with --axis)');
+  if (!palettesOnly) {
+    console.log(`TYPE for ${page}${placePage && PLACE_GROUP[trade] ? ` (${TRADE_NAME[trade]}: ${GROUPS[PLACE_GROUP[trade]]} first)` : ''} (take the first; all Google Fonts; headlines ${techPage ? '400 or 500' : '400'}, text 400, 500 for buttons and labels; sentence case, sizes come from system.css):`);
+    for (const t of tys) console.log(describe(t, false));
+    if (!tys.length) console.log('  (no pairing matches; drop --axis)');
+    h.dealt = [...(h.dealt || []), ...tys.map(t => t.id)].slice(-30);
+    if (!opt('no-record')) writeHistory(histFile, h);
+    if (!opt('axis') && !placePage) console.log('  (a word or editorial hero needs a weight or width axis: deal again with --axis)');
+  }
   const self = fileURLToPath(import.meta.url).split(path.sep).join('/');
-  console.log(`\nthen: node ${/\s/.test(self) ? `"${self}"` : self} css --page ${page} --palette <id> --type <id> --radius soft --history ${histFile}${placePage ? '\n  (the client\'s own colours, a painted shopfront or a logo the brief gives, in place of the palette: start.mjs brand)' : ''}`);
+  const typeArgs = palettesOnly ? '--display "<family>" --text "<family>"' : '--type <id>';
+  console.log(`\nthen: node ${/\s/.test(self) ? `"${self}"` : self} css --page ${page} --palette <id> ${typeArgs} --radius soft --history ${histFile}${placePage ? '\n  (the client\'s own colours, a painted shopfront or a logo the brief gives, in place of the palette: start.mjs brand)' : ''}`);
 } else if (cmd === 'types') {
   for (const t of allTypes.filter(t => suits(t, page))) console.log(describe(t, true));
 } else if (cmd === 'css' || cmd === 'brand') {
+  const display = opt('display'), text = opt('text'), mono = opt('mono'), weight = opt('display-weight');
+  const clientFonts = display !== undefined || text !== undefined;
+  const family = value => typeof value === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} -]*$/u.test(value.trim());
+  if (clientFonts && (!family(display) || !family(text) || (typeof mono === 'string' && !family(mono)))) {
+    console.error('start: client fonts need --display "<family>" and --text "<family>", optionally --mono "<family>"');
+    process.exit(2);
+  }
+  if (weight !== undefined && (!clientFonts || !/^\d+$/.test(weight) || Number(weight) < 1 || Number(weight) > 1000)) {
+    console.error('start: --display-weight needs client fonts and an integer from 1 to 1000');
+    process.exit(2);
+  }
   let typeId = opt('type');
   // a retired id such as hanken-medium still resolves to its pairing (the weight is the kind's now)
   if (typeof typeId === 'string' && !allTypes.some(x => x.id === typeId)) {
     const base = typeId.replace(/-(regular|medium|semibold|bold)$/, '');
     if (base !== typeId && allTypes.some(x => x.id === base)) { console.error(`start: note: --type ${typeId} is retired, using ${base}.`); typeId = base; }
   }
-  const t = allTypes.find(x => x.id === typeId);
+  const t = allTypes.find(x => x.id === (clientFonts && typeId === undefined ? (page === 'place' ? 'albert' : 'geist') : typeId));
   if (!t) { console.error('start: --type <id> is required; ids: ' + allTypes.map(x => x.id).join(', ')); process.exit(1); }
   if (!page) {
     setPage(inferPage(t));
     console.error(`start: note: no --page, taking ${page} from the pairing (display weight, mono). Pass --page <${PAGES.join('|')}> so the block fits the page.`);
-  } else if (!suits(t, page) && !opt('force')) {
+  } else if (!clientFonts && !suits(t, page) && !opt('force')) {
     console.error(`start: ${t.id} is not on the ${page} list; pick one from: node scripts/start.mjs types --page ${page} (--force to use it anyway).`);
     process.exit(2);
   }
@@ -455,16 +472,26 @@ if (cmd === 'deal') {
     p = lib('palettes.json').find(x => x.id === opt('palette'));
     if (!p) { console.error('start: --palette <id> from library/palettes.json is required'); process.exit(1); }
   } else {
-    p = { bg: opt('bg'), ink: opt('ink'), accent: opt('accent'), surface: opt('surface', undefined), muted: opt('muted', undefined), fields: [] };
+    const muted = opt('muted');
+    p = { bg: opt('bg'), ink: opt('ink'), accent: opt('accent'), surface: opt('surface'), muted, clientMuted: typeof muted === 'string', fields: [] };
     if (typeof p.bg !== 'string' || typeof p.ink !== 'string' || typeof p.accent !== 'string') { console.error('start: brand needs --bg --ink --accent'); process.exit(1); }
   }
   const radius = ['sharp', 'soft', 'round'].includes(opt('radius')) ? opt('radius') : 'soft';
-  console.log(block(tokens(p), typeVars(t), radius));
+  const displayWeight = clientFonts ? Number(weight ?? (techPage ? t.display.tech || 500 : 400)) : undefined;
+  const type = clientFonts ? {
+    ...t,
+    display: { family: display.trim(), s: [displayWeight], tracking: t.display.tracking, trackingXl: t.display.trackingXl, scale: t.display.scale },
+    text: { family: text.trim(), s: [400, 500] },
+    mono: DEFAULT_MONO,
+    clientMono: typeof mono === 'string' ? { family: mono.trim(), s: [400, 500] } : null,
+  } : t;
+  console.log(block(tokens(p), typeVars(type, displayWeight), radius));
   if (cmd === 'css') {
     const h = readHistory(histFile);
-    h.palettes.push(p.id); h.types.push(t.id);
+    h.palettes.push(p.id);
+    if (!clientFonts) h.types.push(t.id);
     writeHistory(histFile, h);
   }
 } else {
-  console.log('usage: node scripts/start.mjs deal --page <kind> | css --page <kind> --palette <id> --type <id> [--radius soft] | brand --page <kind> --bg .. --ink .. --accent .. --type <id> | types --page <kind>\n  kind: ' + PAGES.join(' | '));
+  console.log('usage: node scripts/start.mjs deal --page <kind> [--types-only|--palettes-only] | css --page <kind> --palette <id> | brand --page <kind> --bg .. --ink .. --accent .. | types --page <kind>\n  css and brand: --type <id> or --display "<family>" --text "<family>" [--type <id>] [--display-weight <n>] [--mono "<family>"] [--radius sharp|soft|round]\n  kind: ' + PAGES.join(' | '));
 }

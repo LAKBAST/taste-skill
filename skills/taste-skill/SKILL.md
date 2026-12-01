@@ -41,23 +41,26 @@ These nine win over everything else in this skill.
 5. **Hover micro-animations:** a linked card lifts 2px, a photo zooms 1.02-1.03 inside its frame,
    buttons step on hover and press on click, underlines draw, card loops cycle in 2.5-4 s, repeat
    and restart on hover. The motion layer does it; never strip or override it. No tilt, carousels
-   or timed tabs. Every hero enters once on load (`data-enter`), and every page carries one dealt
+   or timed tabs. Every hero enters once on load (`data-enter`), and every page carries one client-specified or dealt
    moment, two on a long page (the gate holds both).
 6. **More and better real photographs where they fit;** nicer backgrounds; better heroes, layouts
    and fonts.
 7. **Real full-colour icons** (a known product's real icon, never a drawn one); small diagram
    visuals in cards (a hub with branches; one input, a main processor, three parallel lanes;
    pulses running along the lines).
-8. **The big award-site scenes and creative moments are part of the skill:** every page deals its
-   moments (photo- and type-led off tech), but shader effects and scenes only where the trade has a
+8. **The big award-site scenes and creative moments are part of the skill:** every page uses the
+   brief's moments or deals the missing ones (photo- and type-led off tech). Use shader effects and scenes only where the trade has a
    technical subject (tech, AI, developer tools, gaming, fintech, hardware), never on a local cafe,
    bakery, guesthouse or shop: those get photographs.
-9. **Addresses:** street and district only (no street given: the district), no house number, postcode or coordinates; no register
-   or VAT numbers; no phone in a real format; contacts on `.example`.
+9. **Contacts:** publish the brief's contact details as given, including the full address with house
+   number and postcode and the phone with a `tel:` link. Pass those values to the gate with
+   `--address-allow`. For missing details use only the given street and district (the district alone
+   if no street is given); leave out missing numbers, postcodes, coordinates, register or VAT numbers
+   and phone links. Use `.example` for stand-in contact destinations (`copy.md`).
 
 ## 1. The kind of business decides everything
 
-Write the kind on the plan's first line and declare it on the page: the page type on
+Use the kind fixed in the brief, or derive it from the table. Write it on the plan's first line and declare it on the page: the page type on
 `<html data-type>` and `<meta name="page-type">` (the same value), and `<meta name="site-kind">`;
 a place adds `<meta name="page-kind" content="place">`. The dealers take the last column
 (`start.mjs --page`, `moments.mjs --page`), the hero dealer the page type; `consistency.mjs` reads
@@ -169,10 +172,11 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    Then arm the finish gate, before any page exists:
 
    ```bash
-   node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what is sold>" --primary "<main action>"
+   node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what is sold>" --primary "<main action>" --address-allow "<full address>|<phone>"
    ```
 
-   A framework build names its dev server's URL (`--start http://localhost:5173/`) or its built page
+   Include only contact values given in the brief, separated by `|`. Omit the flag if there are none.
+   The gate stores the list for later rounds. A framework build names its dev server's URL (`--start http://localhost:5173/`) or its built page
    (`--start dist/index.html --root dist`; a Next.js export: `out`) in place of `index.html`, and
    rebuilds before every gate run.
 
@@ -193,16 +197,35 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    stand-ins included, sets a place's length (section 2). Then read `cards.md` and the recipe of
    every id you use in `sections-library.md`.
 
-4. **Deal, never choose by taste.** Each command keeps a history, so pages differ:
+4. **Deal, never choose by taste.** Use every choice the brief fixes as given: kind, colours,
+   typography, hero, nav, footer, close, rhythm, buttons, mark or logo, radius and moments.
+   Mark each fixed value as `client` on plan line 2. Use the same dealers below for the missing parts
+   only, and pass only the missing lists to the one-liner. Each dealer keeps a history so pages differ.
 
    ```bash
    node <skill>/assets/layout/deal.mjs --type <page type> --has <photo,ui,film,object,setting> --history .taste-skill/layout-history.json   # the hero; a game adds --kind gaming, hardware --kind tech
    node <skill>/scripts/start.mjs deal --page <kind> --trade <trade> --history .taste-skill/history.json    # three palettes made for the trade, three pairings: take the first; add --axis after a word or editorial hero
    node <skill>/scripts/start.mjs css --page <kind> --palette <id> --type <id> --radius soft --history .taste-skill/history.json
-   node <skill>/scripts/start.mjs brand --page place --bg "#.." --ink "#.." --accent "#.." [--surface "#.."] [--muted "#.."] --type <id> --radius soft   # the client's own colours (a logo, a painted shopfront), in place of css
+   node <skill>/scripts/start.mjs brand --page <kind> --bg "#.." --ink "#.." --accent "#.." [--surface "#.."] [--muted "#.."] --type <id> --radius soft
    node <skill>/scripts/moments.mjs pick --page <kind> --count 1|2 --fits section,statement --photo --history .taste-skill/history.json   # every kind
    node -e "for(const l of process.argv.slice(1)){const o=l.split('|');console.log(o[Math.floor(Math.random()*o.length)])}" <the kind's lists, below>
    ```
+
+   For client colours, use `brand`. If only some colours are fixed, fill the remaining palette
+   slots from the deal. Use `deal --types-only` when only type is missing and `deal --palettes-only`
+   when only the palette is missing. For client Google Fonts, give `brand` (or `css` with a dealt
+   palette) `--display "<family>" --text "<family>" [--display-weight <n>] [--mono "<family>"]`.
+   Omit `--type` for neutral metrics for the kind, or pass `--type <id>` to borrow that pairing's
+   metrics. If only one family is fixed, take the missing family from the dealt pair. Load the
+   printed Google Fonts link and keep the printed `:root` block. Load any supplied local fonts
+   with `@font-face` in the project styles.
+
+   For fixed moments, write `{"moments":["client-moment-id"]}` to `.taste-skill/client.json` in
+   the project folder. Use the exact `data-moment` IDs. The gate and the checkers accept these IDs
+   outside the deal lists. They still check that the moments run and fit the page's motion and
+   effects budgets. For a custom ID, supply `assets/moments/<id>/moment.js` and `moment.css` beside
+   the project's copy of the loader. If a moment slot is still open, pick only that slot and pass
+   `--exclude <client-id[,client-id]>` to avoid a repeat.
 
    Run every command from the project folder (the deal arms the gate in the folder it runs in, or
    joins the build already open one or two folders up). The
@@ -217,12 +240,13 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    `--has object` only for a cut-out or a render the brief asks for (always the `product` hero, its
    widest view across the wrap, no box); a game without art files passes `--has setting` (the
    `photo` hero, its name over a stand-in of its setting; a game always passes `--has`). A product
-   page is dealt only the product, photo and film heroes. A place's hero is printed, never dealt (`--type
+   page's unspecified hero is dealt only from product, photo and film. A place's default hero is printed (`--type
    place`). A dealt part that needs a photograph the page lacks is dealt again (`sections.md` section 2). Take the
    first palette and the first pairing printed (the next only when the first clashes with the
    client's own logo or photographs, or the pairing fails `hero-lines`, said on plan line 2); the client's own colours go through
-   `start.mjs brand` instead (`sections.md` section 4, Look); never violet: deal again. Keep the `:root` block as printed. Radius: `sharp` for fintech and developer tools, `soft` by default,
-   `round` for consumer apps, square on a place. On tech only: the lit ground (`<html data-ground>`:
+   `start.mjs brand` (`sections.md` section 4, Look). Deal again if a dealt palette is violet. Keep the `:root` block as printed.
+   When the radius is open, use `sharp` for fintech and developer tools, `soft` by default,
+   `round` for consumer apps and square on a place. On tech only: the lit ground (`<html data-ground>`:
    `sand|sky|sage` through the one-liner), the CSS grounds (`backgrounds.md`) and the one effect
    (`effects-usage.md`). Write every result on plan line 2 and in
    the comment at the top of `<body>`, and build exactly that (a short page drops what it has no section for: `sections.md` section 4).
@@ -230,10 +254,11 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
 5. **Build.** In `starter.html`: set `<html lang data-type data-radius data-buttons data-motion>`
    (lang: the brief's language), the three metas, the head block (title, description, og, icon,
    theme-color: `system.md`, Head) and the nav class; keep the skip link and the `m-enter` head
-   line; copy only the `<section class="hero …" data-enter>` of
-   `assets/layout/hero-<id>.html` (never its nav, other sections, footer or credit line; every word
-   and picture becomes the client's); move the dealt close and footer out of their `<template>`s
-   and delete the rest. Every section is `main > section` with
+   line. When using a kit hero, copy only its `<section class="hero …" data-enter>` from
+   `assets/layout/hero-<id>.html` and give it the client's words and pictures. Use the chosen hero,
+   nav, close and footer recipes where they match the plan. Build client variations in the page
+   markup and styles, including radius and buttons where the starter overrides them. Move the
+   chosen close and footer out of their `<template>`s and delete the rest. Every section is `main > section` with
    one `.wrap`, its h2 first, `--h: 1` or `2`. Build each to its recipe with the system's classes
    and tokens; write page CSS only where a reference says page CSS (inside a visual, `--p-h`,
    `.wall`, `.rail`, `.device`). Paste UI from `assets/ui/<name>/fragment.html` and rewrite every
@@ -258,7 +283,7 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
 
    ```bash
    node <skill>/scripts/copy-lint.mjs index.html --kind <kind>
-   node <skill>/scripts/consistency.mjs index.html --widths 1440,1024,820,768,390 --rhythm-widths 1440,820,768,390 --profile <dir> --page <kind> --category "<what is sold>" --primary "<main action>"
+   node <skill>/scripts/consistency.mjs index.html --widths 1440,1024,820,768,390 --rhythm-widths 1440,820,768,390 --profile <dir> --page <kind> --category "<what is sold>" --primary "<main action>" --address-allow "<full address>|<phone>"
    node <skill>/assets/layout/check.mjs --url index.html --profile <dir> --sizes 1440x900,1024x768,820x1180,768x1024,390x844 --shots shots/layout
    node <skill>/scripts/shoot.mjs --url index.html --w 1440 --out shots/1440.png --profile <dir>
    node <skill>/scripts/perf.mjs index.html --profile <dir>

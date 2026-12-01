@@ -57,6 +57,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readClientMoments } from './client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'assets', 'moments');
@@ -506,6 +507,8 @@ function cmdCheck(a) {
   const html = fs.readFileSync(file, 'utf8');
   const idx = readIndex();
   const byId = new Map(idx.moments.map(m => [m.id, m]));
+  let clientMoments;
+  try { clientMoments = readClientMoments(); } catch (e) { die(e.message); }
   const pg = pageKind(a.page || a.type);
   const faults = [], warns = [];
   if (pg && !pg.page) faults.push(pg.none);
@@ -517,12 +520,14 @@ function cmdCheck(a) {
   let gl = 0;
   for (const f of found) {
     const m = byId.get(f.id);
-    if (!m) { faults.push(`${f.id} is not a moment (assets/moments/index.json)`); continue; }
-    if (m.retired) faults.push(`${f.id} is retired (${m.retired})`);
-    if (pg && pg.page && !m.pages.includes(pg.page)) faults.push(`${f.id} does not fit a ${pg.page} page`);
+    if (!clientMoments.includes(f.id)) {
+      if (!m) { faults.push(`${f.id} is not a moment (assets/moments/index.json)`); continue; }
+      if (m.retired) faults.push(`${f.id} is retired (${m.retired})`);
+      if (pg && pg.page && !m.pages.includes(pg.page)) faults.push(`${f.id} does not fit a ${pg.page} page`);
+    }
     if (f.inCard) faults.push(`${f.id} sits in a card: nothing on a card moves on scroll`);
     if (f.captions) faults.push(`${f.id} holds a figcaption: no caption under a visual`);
-    gl += m.webgl || 0;
+    gl += m?.webgl || 0;
   }
   for (const f of found) for (const g of found) {
     if (f === g) continue;

@@ -1,3 +1,4 @@
+<p><a href="LAKBAST.md">LAKBAST fork · modo cliente</a></p>
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/taste-skill-wordmark-dark.png" />
