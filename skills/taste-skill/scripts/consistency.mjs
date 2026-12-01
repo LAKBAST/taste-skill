@@ -7903,9 +7903,13 @@ function lib() {
   }
   function hideText(on) {
     let s = document.getElementById('__cc_hide');
-    if (on && !s) { s = document.createElement('style'); s.id = '__cc_hide'; s.textContent = '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important;caret-color:transparent!important;transition:none!important}'; document.head.appendChild(s); }
-    if (!on && s) s.remove();
-    return new Promise((r) => { let done = false; const fin = () => { if (!done) { done = true; r(true); } }; requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 150); });
+    const HIDE = '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important;caret-color:transparent!important;transition:none!important}';
+    if (on) { if (!s) { s = document.createElement('style'); s.id = '__cc_hide'; document.head.appendChild(s); } s.textContent = HIDE; }
+    // LAKBAST: bringing the colours back must not start the page's colour transitions (motion.css): with an
+    // IntersectionObserver firing meanwhile (a sticky action bar) they read as a reveal on scroll, a FAIL that comes and
+    // goes. The colours return with transitions still off; that rule goes two frames later.
+    if (!on && s) { s.textContent = '*,*::before,*::after{transition:none!important}'; void getComputedStyle(document.documentElement).color; }
+    return new Promise((r) => { let done = false; const fin = () => { if (done) return; done = true; if (!on && s && s.isConnected && !s.textContent.includes('transparent')) s.remove(); r(true); }; requestAnimationFrame(() => requestAnimationFrame(fin)); setTimeout(fin, 150); });
   }
   // ------------------------------------------------ checks added in the second pass, later (two readers): the faults
   // they counted that a script can decide
