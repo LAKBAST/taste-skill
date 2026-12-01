@@ -89,6 +89,8 @@ library ids. With `--trade` and no words it runs the trade's own search words:
 | wedding | wedding ceremony, wedding table, wedding bouquet, wedding reception, wedding rings |
 | restaurant | restaurant kitchen, restaurant interior, chef plating |
 | workshop by craft | woodworking workshop, blacksmith forge, workshop tools |
+| garage (cars and vans) | car mechanic hands, car lift underbody, tyre fitting workshop |
+| barber | barber hands haircut, straight razor, barber chair detail |
 | bakery, cafe, florist, salon | the trade's own: bakery bread, bakery counter, baker dough; coffee shop interior, espresso machine; florist shop, flower market; barber shop, hair salon |
 
 A product searches its own words (`"cargo bicycle"`, `"desk lamp"`, then `"... detail"` and the place it lives); a
@@ -126,12 +128,14 @@ node <skill>/scripts/photos.mjs credits --out . --write     # the footer line an
   folder it prints differs, use that one. `credits` reads the page, so run it last, after the markup references the
   photographs: before that it exits 1 with "none of the fetched photographs is on the page".
 
-- `--trade`: cafe, bakery, hotel, bike (--shop only), food, florist, workshop, studio, office, shop, books,
+- `--trade`: cafe, bakery, hotel, bike (--shop only), food, florist, workshop, garage, barber, studio, office, shop, books,
   outdoors, wellness, farm, wine, bar; a brief's word works (roastery, bread, inn, bookshop, yoga studio, blacksmith). No trade for a
-  restaurant, a ceramics studio, a patisserie, a salon, a jeweller, a goldsmith, a locksmith: its own photographs, else
+  restaurant, a ceramics studio, a patisserie, a general hair salon, a jeweller, a goldsmith, a locksmith: its own photographs, else
   stand-ins from a live search (`search --trade restaurant`, the table above), else type. A **workshop**
   names its craft (`--trade blacksmith`, `weaving`, `letterpress`): only that craft's frames are dealt, so a smith's page
   never shows a weaver's loom; no craft named, nothing is dealt.
+- `garage` deals repair processes and details of parts and tools for cars and vans. `barber` deals haircuts, shaves
+  and details of the barber's station. Both use local WebP files and keep identifiable premises and whole vehicles out of the deal.
 - `--sections`: the page's sections in order, in plain words (bar, roastery, oven, dough, rooms, breakfast, workshop,
   stems...). Each gets a detail of its subject; a section the library cannot show comes back empty and goes to the
   client's own photograph, the object, UI or type. Repeat a word for a row (`rooms,rooms,rooms`: three details, one
@@ -140,7 +144,7 @@ node <skill>/scripts/photos.mjs credits --out . --write     # the footer line an
 - `--pictures N`: how many pictures the whole page carries, the client's own included (12 if not said). At most N/3
   library frames are dealt, earlier sections first; the later ones come back empty and say so. With `--draft-lead`
   the cap lifts: every section that is not text gets a frame when the library has one.
-- Only photographs rated 7 or more, with no whole figure, no animal, no vehicle, no landmark and no mood frame (a
+- Only photographs rated 7 or more, with no whole figure, no animal, no whole vehicle, no landmark and no mood frame (a
   curtain or plant shadows, a sky, fog, an aurora, a waterfall, a viewpoint), are dealt. A frame the curators or this
   review held back (`weak`, with its reason in `photos.json`) is never dealt.
 - **The land is only ever the client's own.** Library land is a draft stand-in, dealt only for the region a `--place` or the `--brief` names (as the lead; `--own-land` adds the land sections).
@@ -153,7 +157,7 @@ node <skill>/scripts/photos.mjs credits --out . --write     # the footer line an
   deals land by itself. With a `--place` and no photograph of it, the land sections stay empty.
 - Frames marked `moodOnly` (the file names a business, or it is another's named room) are never the client's room,
   counter or product: not the lead, not dealt to a trade that has its own premises (cafe, bakery, hotel, bar, bike,
-  florist, workshop, food, shop, farm), and into a mood or interior section only for the rest.
+  florist, workshop, garage, barber, food, shop, farm), and into a mood or interior section only for the rest.
 - `--draft-lead`: a lead may be dealt (a sharp landscape frame of the trade's lead subjects; a latte-art close-up or a
   soft, hazy older file never opens a page). A hero the library cannot fill comes back empty: never a row picture blown
   up. `--own-land`: see above. `--detail-only` is accepted and does nothing: it is the default.
@@ -254,7 +258,7 @@ prints the same line and list as plain text for a report. Every word on a page i
   out of frame only. Another place's coast, street or landmark as the client's; a lone house on a hotel page.
 - The trade's stock shot: latte art from above, beans filling the frame, the croissant-and-cappuccino still life, a
   made bed, flour thrown on black, a whole figure.
-- Mood stock (a curtain, plant shadows, a sky, grass, a forest, fog, an aurora, a waterfall), an animal or a vehicle in
+- Mood stock (a curtain, plant shadows, a sky, grass, a forest, fog, an aurora, a waterfall), an animal or a whole vehicle in
   the frame, a recognisable viewpoint, AI images, composites, Street View, a sight far from the place, a gradient,
   grain, pattern or shader standing in for a photograph.
 - The library's frames repeated across builds: pass `--history` every time, and when one session builds in several

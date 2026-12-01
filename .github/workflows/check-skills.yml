@@ -21,6 +21,8 @@ jobs:
         run: node tests/text-encoding.mjs
       - name: Client mode preserves brief choices
         run: node tests/client-mode.mjs
+      - name: Garage and barber photo trades have local licensed assets
+        run: node tests/photo-trades.mjs
       - name: Scripts parse
         run: |
           node -e '
