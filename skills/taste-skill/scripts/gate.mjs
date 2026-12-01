@@ -3,7 +3,8 @@
   taste-skill gate.mjs - the finish gate: a build may not end while fixable FAILs remain.
 
     node <skill>/scripts/gate.mjs --start <page.html | http://localhost:5173/> [--root dist] [--kind <kind>]
-         [--category "<what is sold>"] [--primary "<main action>"] [--address-allow "a|b"] [--rounds 3] [--new]
+         [--category "<what is sold>"] [--primary "<main action>"] [--address-allow "a|b"] [--rounds 3]
+         [--quick-max 5] [--quick-minutes 10] [--new]
         arm the gate for a build in this folder; on a build that is still open it only updates what is checked
         (page, url, root, kind, category, primary, address-allow) and keeps its rounds; --new starts a new build anyway
     node <skill>/scripts/gate.mjs [page.html | url] [--root ..] [--kind ..] [--category ..] [--primary ..] [--address-allow "a|b"]
@@ -61,12 +62,13 @@
   later stop is allowed and the open FAILs go in the report. PASS and OPEN rename build.json to build.done.json.
   The last line of a manual run is exactly one of:
     GATE: PASS | GATE: FAIL <n> (round <k> of <max>) | GATE: OPEN <n> (rounds used up) | GATE: QUICK <n> (...)
-    | GATE: DONE (<the user's words>), after --done
+    | GATE: QUICK-LIMIT (run the full gate to close) | GATE: DONE (<the user's words>), after --done
   or GATE: SETUP (...) when the armed target cannot be checked yet (no page, a framework's source shell, a URL that
   is not local): arm the right one and run again; GATE: ERROR (...) when the checks themselves could not run;
   GATE: OFF when no build is active.
-  Exit 0 PASS, OFF or DONE, 1 FAIL or OPEN, 2 ERROR, 3 SETUP.
-  --quick is a look between rounds: the checker at 1440 and 390 (and the 320 pass), the layout check at 1440, not a round, never closes the build (GATE: QUICK <n>).
+  Exit 0 PASS, OFF or DONE, 1 FAIL, OPEN or QUICK-LIMIT, 2 ERROR, 3 SETUP.
+  --quick is a look between rounds and never closes the build (GATE: QUICK <n>). Its budget is
+  5 runs or 10 minutes from the first quick run, configurable when a build starts.
 
   Hook mode blocks with exit 0 and JSON on stdout: {"decision":"block","reason":...} for claude and codex,
   {"decision":"continue","reason":...} for antigravity; it allows by printing nothing. It never traps an agent:
@@ -99,7 +101,7 @@ const here = path.dirname(SELF);
 const SKILL = path.join(here, '..');
 const GATE = `node "${SELF}"`;
 const args = process.argv.slice(2);
-const VALUE = new Set(['hook', 'rounds', 'profile', 'root', 'kind', 'page', 'category', 'primary', 'done', 'address-allow']);
+const VALUE = new Set(['hook', 'rounds', 'quick-max', 'quick-minutes', 'profile', 'root', 'kind', 'page', 'category', 'primary', 'done', 'address-allow']);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const str = k => { const v = opt(k); return typeof v === 'string' && v.trim() ? v.trim() : null; };
 const has = k => args.includes('--' + k);
@@ -116,6 +118,7 @@ const addressAllowArg = opt('address-allow');
 if (addressAllowArg === true) { console.error('gate: --address-allow needs a list such as "a|b" (or an empty string to clear it)'); process.exit(HOOK ? 0 : 2); }
 const T0 = Date.now(), BUDGET = 570000; // 9.5 min: under the 10 min a hook may take
 const MAX_WAIVERS = 5, TOP = 8, IDLE = 2, EXTRA = 4, RECENT = 30, DAY = 864e5;
+const DEFAULT_QUICK_MAX = 5, DEFAULT_QUICK_MINUTES = 10;
 const KINDS = /^(tech|software|gaming|product|place|service)$/;
 
 // ---------------------------------------------------------------- hook plumbing: never trap the agent
@@ -589,6 +592,7 @@ function applyWaivers(fails, file) {
 const proj = START ? null : findProject();
 if (!START && !proj.dir) {
   if (HOOK) {
+    if (QUICK) allow('a --quick run never blocks', true);
     const u = input.stop_hook_active ? null : unarmedPage();
     if (!u) allow('no build is active here', true);
     // told once per folder: unarmed.json never arms a build
@@ -612,7 +616,7 @@ const waiverFile = path.join(dot, 'waivers.json'), gateDir = path.join(dot, 'gat
 T.file = stateFile;
 const roundsArg = () => { const r = opt('rounds'); return typeof r === 'string' && /^\d+$/.test(r) ? Math.max(1, Math.min(10, Number(r))) : 3; };
 const kindArg = () => { const k = (str('kind') || str('page') || '').toLowerCase(); return KINDS.test(k) ? k : null; };
-// what --start and a manual run may set on the marker; --rounds only on a new build
+// what --start and a manual run may set on the marker; budgets only on a new build
 function applyFlags(m) {
   if (positional) {
     if (isUrl(positional)) { m.url = positional; m.page = null; }
@@ -628,15 +632,25 @@ function applyFlags(m) {
 // --start arms the gate: a new build, or new targets for the one still open
 if (START) {
   if (isUrl(positional) && !isLocalUrl(positional)) { console.log(`gate: ${positional}: ${NOT_LOCAL}; nothing armed`); console.log('GATE: SETUP (not a local page)'); process.exit(3); }
-  const old = readJson(markerFile, null), st = readJson(stateFile, null);
-  const live = !!(old && typeof old === 'object' && typeof old.start === 'string' && !(st && st.start === old.start && /^(pass|open|done)$/.test(st.status || '')));
+  const st = readJson(stateFile, null);
+  const savedMarker = readJson(markerFile, null);
+  const old = typeof savedMarker?.start === 'string' ? savedMarker
+    : typeof st?.start === 'string' && OPEN_STATES.test(st.status || '') ? { ...st.marker, start: st.start } : null;
+  const live = old && !(st?.start === old.start && /^(pass|open|done)$/.test(st.status || ''));
   const keep = live && !has('new');
-  const m = applyFlags(keep ? { ...old } : { page: null, url: null, root: null, kind: null, category: null, primary: null, rounds: roundsArg(), start: new Date().toISOString(), by: 'gate.mjs --start' });
+  const quickMax = Number(str('quick-max')), quickMinutes = Number(str('quick-minutes'));
+  const m = applyFlags(keep ? { ...old } : {
+    page: null, url: null, root: null, kind: null, category: null, primary: null, rounds: roundsArg(),
+    quickMax: Number.isSafeInteger(quickMax) && quickMax > 0 ? quickMax : DEFAULT_QUICK_MAX,
+    quickMinutes: Number.isFinite(quickMinutes) && quickMinutes > 0 ? quickMinutes : DEFAULT_QUICK_MINUTES,
+    start: new Date().toISOString(), by: 'gate.mjs --start',
+  });
   if (!m.kind) { const p = findPage(projDir, m); if (p && p.file) { try { m.kind = kindOf(fs.readFileSync(p.file, 'utf8')) || null; } catch { /* unreadable */ } } }
   writeJson(markerFile, m);
   const what = m.url || m.page || '(the page, found when checked)';
   if (keep) console.log(`gate: a build is already open here (round ${st && st.start === old.start ? st.round || 0 : 0} of ${old.rounds || 3}); now checking ${what}${m.root ? ` with --root ${m.root}` : ''}. Its rounds stay${opt('rounds') !== undefined ? ' (--rounds is set only for a new build: --new)' : ''}.`);
   else console.log(`gate: build started for ${what}${m.kind ? ` (${m.kind})` : ''}, ${m.rounds} round${m.rounds > 1 ? 's' : ''}; finish with: ${GATE}`);
+  if (keep && (has('quick-max') || has('quick-minutes'))) console.log('gate: --quick-max and --quick-minutes are set only for a new build (--start --new).');
   process.exit(0);
 }
 
@@ -698,11 +712,29 @@ if (HOOK) {
   // rounds used up and told, or the build closed at the user's word (--done): every later stop is allowed
   if (state.status === 'open' && state.openTold) allow('rounds used up and told; every later stop is allowed', true);
   if (state.status === 'done') allow('the user ended this build (gate.mjs --done); stop allowed', true);
+  if (QUICK) allow('a --quick run never blocks', true);
   if (Date.now() - lastTouch(projDir) > DAY) allow('the build has been idle over 24 hours; stop allowed (gate.mjs --start re-arms it)');
   const L = readLedger(), now = Date.now();
   // the blocks before the first run by hand count apart, so questions mid-build never use up the finish's blocks
   const mine = L.filter(b => b.start === marker.start && !!b.early === early).length, recent = L.filter(b => now - Date.parse(b.at) < 6 * 3600e3).length;
   if (mine >= MAX + EXTRA || recent >= RECENT) allow(`blocked ${mine} times for this build${early ? ' before the gate was run by hand' : ''} (${recent} in 6 hours here); stop allowed`);
+}
+
+if (QUICK) {
+  const count = state.quickCount ?? 0;
+  const first = state.quickFirstAt ?? T0;
+  if (count >= (marker.quickMax ?? DEFAULT_QUICK_MAX) || T0 - first >= (marker.quickMinutes ?? DEFAULT_QUICK_MINUTES) * 60_000) {
+    console.log(`gate: the quick-run budget is exhausted. Run the full gate to close: ${GATE}`);
+    console.log('GATE: QUICK-LIMIT (run the full gate to close)');
+    process.exit(1);
+  }
+  // Spend the run before checking, even if a checker crashes or the gate is interrupted.
+  Object.assign(state, { quickCount: count + 1, quickFirstAt: first });
+  try { save(); } catch (e) {
+    console.error(`gate: could not write ${stateFile}: ${e.message}`);
+    console.log('GATE: ERROR (could not save the quick-run budget)');
+    process.exit(2);
+  }
 }
 
 const print = HOOK ? () => {} : (...a) => console.log(...a);
@@ -761,6 +793,7 @@ const errorReason = what => `tasteskill gate: the checks could not run (${what})
 // the whole run has a budget: past it, our children die; the first time the agent is told to report it
 const guard = setTimeout(() => {
   for (const c of children) killTree(c);
+  if (QUICK) { console.log('GATE: ERROR (the checks ran past 9.5 minutes)'); process.exit(2); }
   state.errors = (state.errors || 0) + 1; state.note = 'the checks ran past 9.5 minutes';
   // stored as this page's crashed result, so a stop on the same page counts it toward "crashed twice" and is not run again
   state.fp = FP; state.found = { fails: [], warns: [], crashed: ['the checks ran past 9.5 minutes'], seconds: {} };
@@ -826,8 +859,7 @@ const record = (status, extra = {}) => {
 if (QUICK) {
   // a look between rounds: no round, never closes the build
   printAll(`gate (quick look at 1440 and 390): ${n} FAIL${crashed ? ', some checks did not run' : ''}`);
-  if (!HOOK) { console.log(`GATE: QUICK ${n} (not a round; run without --quick to finish)`); process.exit(n ? 1 : 0); }
-  allow('a --quick run never blocks');
+  console.log(`GATE: QUICK ${n} (not a round; run without --quick to finish)`); process.exit(n ? 1 : 0);
 }
 
 if (n === 0 && crashed) {

@@ -3,10 +3,11 @@
 A build is not finished while the checker still finds a FAIL it could fix. `scripts/gate.mjs` runs the
 checks that matter, lists what is open, and counts rounds, so a build iterates for real and still ends.
 
-Run `node <skill>/scripts/gate.mjs --quick index.html` first and after every correction. Quick runs
-do not count as rounds. When the quick run reports 0 FAIL with all its checks completed, run the
-full gate (without `--quick`) to close. If it finds a FAIL, fix it and return to the quick gate.
-Step 6's full checkers are for the final review once the quick gate is clear.
+Run `node <skill>/scripts/gate.mjs --quick index.html` first and after every correction while the
+build's quick-run budget lasts. Quick runs do not count as full rounds. When quick reports 0 FAIL
+with all checks complete, do step 6's final review and run the full gate (without `--quick`) to close.
+On `GATE: QUICK-LIMIT`, run the full gate next and use it for subsequent rounds. If the full gate
+finds a FAIL, fix it and check again within the remaining budgets.
 
 ## Arm it
 
@@ -23,7 +24,8 @@ node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what
   or `*.test`.
 - `--start` on a build whose rounds are still open does not reset them: it only updates the page, URL,
   root, kind, category, primary action and contact list it checks. `--start --new` begins a new build. `--rounds N` (3 by
-  default) is set only when a build begins.
+  default), `--quick-max <n>` (5 by default) and `--quick-minutes <m>` (10 by default) are set only
+  when a build begins. Use a positive integer for the run count and a positive number for minutes.
 - Use `--address-allow` for the supplied contact details, separated by `|`. A normal manual round
   can replace the stored list, and an empty string clears it. Omit the flag to keep the stored list.
 - `start.mjs deal` arms the folder as well when no build is open there; `css` and `brand` never do.
@@ -94,11 +96,13 @@ node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what
   first run by hand counts that page's round, so a question to the user mid-build costs nothing. After
   a hook block, the next finish on the unchanged page is allowed once without a round (a question to
   the user: the block says "just stop again"); other finishes on it block twice without a round
-  ("nothing changed"), then each counts as one; a change starts that count again. Below the last
-  round: fix the FAIL, run the quick gate after each correction, then run the full gate once the
-  quick gate reports 0 FAIL. At the last round the gate says once "rounds used up": stop fixing,
+  ("nothing changed"), then each counts as one; a change starts that count again. At the last
+  round the gate says once "rounds used up": stop fixing,
   put the open FAILs in the report, finish. Every later finish is allowed. A PASS, and the last
   round's OPEN, rename `build.json` to `build.done.json`, so a later deal starts a build of its own.
+- **Quick-run budget** (`.taste-skill/gate.json`). The gate counts quick runs for the whole build and
+  measures elapsed time from the first one. Once either limit is reached, the next `--quick` skips
+  all checks and exits 1 with `GATE: QUICK-LIMIT`. Hook calls ignore this budget.
 - **When the user ends it.** Only when the user tells you to stop, or to ship the page as it is:
   `gate.mjs --done "<what they said>"` (12+ characters) closes the build with their words: status
   `done` in `gate.json`, `build.json` renamed to `build.done.json`, every later finish allowed. Its
@@ -116,7 +120,7 @@ node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what
 
 ```bash
 node <skill>/scripts/gate.mjs --quick index.html
-node <skill>/scripts/gate.mjs index.html # to close, once quick reports 0 FAIL
+node <skill>/scripts/gate.mjs index.html # to close, after a clear quick run or QUICK-LIMIT
 ```
 
 Its last line is exactly one of:
@@ -126,14 +130,16 @@ GATE: PASS
 GATE: FAIL <n> (round <k> of <max>)
 GATE: OPEN <n> (rounds used up)
 GATE: QUICK <n> (not a round; run without --quick to finish)
+GATE: QUICK-LIMIT (run the full gate to close)
 GATE: SETUP (...)
 GATE: ERROR (...)
 GATE: OFF (no build active)
 GATE: DONE (<the user's words>)      after --done
 ```
 
-PASS: finish. FAIL: fix what it lists and run with `--quick` again. OPEN: stop fixing; the open FAILs and the waivers
-go in the report. QUICK: fix any FAILs and repeat, or run the full gate if there are 0 FAIL and all checks ran. SETUP (no page yet, a
+PASS: finish. FAIL: fix what it lists and check again within the remaining budgets. OPEN: stop fixing; the open FAILs and the waivers
+go in the report. QUICK: fix any FAILs and repeat, or run the full gate if there are 0 FAIL and all checks ran.
+QUICK-LIMIT: use the full gate for this and any remaining rounds. SETUP (no page yet, a
 framework's source shell, a page that is not local): arm what a browser can open (`--start`, above) and
 run it again. ERROR (the checks themselves could not run) or OFF (no build armed here): put the line in
 the report and finish; do not rerun. Above the line: every open FAIL with where it is and the fix, every
