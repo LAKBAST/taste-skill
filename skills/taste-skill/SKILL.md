@@ -176,8 +176,9 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    ```
 
    Include only contact values given in the brief, separated by `|`. Omit the flag if there are none.
-   The gate stores the list for later checks. Use `gate.mjs --quick` after each fix and the full
-   `gate.mjs` only after the quick run reports 0 FAIL (step 6). A framework build names its dev server's URL (`--start http://localhost:5173/`) or its built page
+   The gate stores the list for later checks. Use `gate.mjs --quick` after each fix. A quick run with
+   0 FAIL and all checks complete starts the final review. `GATE: QUICK-LIMIT` sends you to the full
+   gate (step 6). A framework build names its dev server's URL (`--start http://localhost:5173/`) or its built page
    (`--start dist/index.html --root dist`; a Next.js export: `out`) in place of `index.html`, and
    rebuilds before every gate run.
 
@@ -281,14 +282,16 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    `--profile <dir>` is the Chrome profile: a folder of its own in the OS temp folder or in the
    project's `.taste-skill` folder (`.taste-skill/chrome-check`), never outside the project (no
    `../`); a relative one that leads out of it is replaced by `.taste-skill/chrome-<script>`. Start
-   with the quick gate and run it again after each correction. Quick runs do not count as rounds.
+   with the quick gate and run it again after each correction while its budget lasts: 5 runs or
+   10 minutes from the first quick run, whichever comes first. Set `--quick-max <n>` and
+   `--quick-minutes <m>` in `--start` when beginning a build. Quick runs do not count as full rounds.
 
    ```bash
    node <skill>/scripts/gate.mjs --quick index.html
    ```
 
-   When the quick run reports 0 FAIL and all its checks ran, run the full checkers and take the
-   screenshots for the final review:
+   On `GATE: QUICK-LIMIT`, run the full gate below next. For the final review, run the full checkers
+   and take the screenshots when the quick gate is clear or the full gate passes:
 
    ```bash
    node <skill>/scripts/copy-lint.mjs index.html --kind <kind>
@@ -301,15 +304,16 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    Shoot 1024, 820x1180, 768x1024 and 390 as well. Every `check.mjs` finding fails the page (no `--no-stress`).
    copy-lint opens no browser and takes under a second. Fix every FAIL (a copy-lint WARN too, or say
    why it stays) and read the copy aloud (`copy-voice.md` section 6). Check the screenshots against
-   the checklist. After each correction, run `gate.mjs --quick` again. Once it reports 0 FAIL,
-   revisit any final-review checks and screenshots affected by the fixes. Run the full gate
-   (without `--quick`) to close only when the quick run reports 0 FAIL and the full review is clear:
+   the checklist. After each correction, run `gate.mjs --quick` again while its budget lasts.
+   Revisit any final-review checks and screenshots affected by the fixes, then run the full gate
+   (without `--quick`) to close. Once you see `GATE: QUICK-LIMIT`, go straight to the full gate
+   for subsequent rounds:
 
    ```bash
    node <skill>/scripts/gate.mjs index.html
    ```
 
-   If the full gate reports FAIL, fix what it lists and return to the quick gate. Close on
+   If the full gate reports FAIL, fix what it lists and check again within the same budgets. Close on
    `GATE: PASS` or `GATE: OPEN`, three full rounds at most (in Claude Code it also runs when you finish; a stop before your first gate run is
    no round, and to ask the user something after a block, just stop again). When the user tells you
    to stop, or to ship the page as it is, run `gate.mjs --done "<what they said>"` (`GATE: DONE`)

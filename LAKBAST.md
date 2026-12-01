@@ -7,6 +7,7 @@ Prepara el [brief mínimo](#brief-mínimo) al iniciar una web en modo cliente.
 ## Qué cambia
 
 - Los datos del brief se publican completos. El gate guarda `--address-allow` y pasa la lista al checker en cada ronda.
+- El gate limita las rápidas a 5 ejecuciones o 10 minutos desde la primera por build. Al agotarse el presupuesto, toca la ronda completa.
 - Las decisiones de cliente se respetan y se marcan como `client` en la línea 2 del plan. El sorteo habitual cubre los huecos.
 - `start.mjs brand` admite familias de Google Fonts del cliente. `start.mjs css` admite las mismas opciones para combinarlas con una paleta sorteada.
 - `.taste-skill/client.json` registra los IDs de los momentos fijados por el cliente para que los checkers los reconozcan.
