@@ -89,7 +89,7 @@ The full plans, deal lists and section order: `references/sections.md`.
 
 - **Place** (a cafe, bakery, guesthouse, shop). Photographs lead: 12 to 20 on the full page, 8 to
   12 compact, under 8 frames the 3-screen short page, whatever the trade; no client photographs:
-  the draft path and a live search (`photos.md`), then count; the palette dealt by trade. The hero
+  use the draft path, search for gaps if the library is short (`photos.md`), then count. Deal the palette by trade. The hero
   a photograph whenever a frame fits (a remote place: its region's landscape), the visit block on
   screen two, the offer, the place, orders or booking.
   **Variety without effects** (`sections.md` section 4): the offer and the place deal different
@@ -166,7 +166,7 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    (`public/assets`) and loaded from there as plain files. A brief that asks for Next.js builds a
    static export (`output: 'export'`), checked on its built page (`--root out`).
 
-1. **Read the brief.** Write down the kind (section 1), what is sold, who buys it, the one main
+1. **Read the brief.** Write down the kind (section 1), the trade, what is sold, who buys it, the one main
    action (the transaction: Book a room, Order a cake, Start a free trial; a place with neither:
    Get directions) and the real material: logo, screens, photographs, prices, address, hours.
    Then arm the finish gate, before any page exists:
@@ -176,7 +176,8 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    ```
 
    Include only contact values given in the brief, separated by `|`. Omit the flag if there are none.
-   The gate stores the list for later rounds. A framework build names its dev server's URL (`--start http://localhost:5173/`) or its built page
+   The gate stores the list for later checks. Use `gate.mjs --quick` after each fix and the full
+   `gate.mjs` only after the quick run reports 0 FAIL (step 6). A framework build names its dev server's URL (`--start http://localhost:5173/`) or its built page
    (`--start dist/index.html --root dist`; a Next.js export: `out`) in place of `index.html`, and
    rebuilds before every gate run.
 
@@ -279,7 +280,15 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
    for a built page whose links start at the site root (`/_astro/page.css`), pass `--root` with the build folder (`dist`).
    `--profile <dir>` is the Chrome profile: a folder of its own in the OS temp folder or in the
    project's `.taste-skill` folder (`.taste-skill/chrome-check`), never outside the project (no
-   `../`); a relative one that leads out of it is replaced by `.taste-skill/chrome-<script>`. Then:
+   `../`); a relative one that leads out of it is replaced by `.taste-skill/chrome-<script>`. Start
+   with the quick gate and run it again after each correction. Quick runs do not count as rounds.
+
+   ```bash
+   node <skill>/scripts/gate.mjs --quick index.html
+   ```
+
+   When the quick run reports 0 FAIL and all its checks ran, run the full checkers and take the
+   screenshots for the final review:
 
    ```bash
    node <skill>/scripts/copy-lint.mjs index.html --kind <kind>
@@ -291,17 +300,17 @@ Read `copy.md`, `copy-voice.md`, `system.md`, `layout-v4.md` and `sections.md` i
 
    Shoot 1024, 820x1180, 768x1024 and 390 as well. Every `check.mjs` finding fails the page (no `--no-stress`).
    copy-lint opens no browser and takes under a second. Fix every FAIL (a copy-lint WARN too, or say
-   why it stays) and read the copy aloud (`copy-voice.md` section 6); shoot again and read every
-   screenshot against the checklist. In the fix rounds run `consistency.mjs --quick --widths
-   1440,390`. Then the gate, which runs the checker at 1440 and 390 every time, walks the page at 320
-   for overflow, collide and tap-size, and runs copy-lint, whose FAILs block like the checker's:
+   why it stays) and read the copy aloud (`copy-voice.md` section 6). Check the screenshots against
+   the checklist. After each correction, run `gate.mjs --quick` again. Once it reports 0 FAIL,
+   revisit any final-review checks and screenshots affected by the fixes. Run the full gate
+   (without `--quick`) to close only when the quick run reports 0 FAIL and the full review is clear:
 
    ```bash
    node <skill>/scripts/gate.mjs index.html
    ```
 
-   Fix what it lists and run it again until its last line is `GATE: PASS` or `GATE: OPEN`, three
-   rounds at most (in Claude Code it also runs when you finish; a stop before your first gate run is
+   If the full gate reports FAIL, fix what it lists and return to the quick gate. Close on
+   `GATE: PASS` or `GATE: OPEN`, three full rounds at most (in Claude Code it also runs when you finish; a stop before your first gate run is
    no round, and to ask the user something after a block, just stop again). When the user tells you
    to stop, or to ship the page as it is, run `gate.mjs --done "<what they said>"` (`GATE: DONE`)
    and report the open FAILs.

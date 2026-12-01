@@ -3,6 +3,11 @@
 A build is not finished while the checker still finds a FAIL it could fix. `scripts/gate.mjs` runs the
 checks that matter, lists what is open, and counts rounds, so a build iterates for real and still ends.
 
+Run `node <skill>/scripts/gate.mjs --quick index.html` first and after every correction. Quick runs
+do not count as rounds. When the quick run reports 0 FAIL with all its checks completed, run the
+full gate (without `--quick`) to close. If it finds a FAIL, fix it and return to the quick gate.
+Step 6's full checkers are for the final review once the quick gate is clear.
+
 ## Arm it
 
 At step 1, before any page exists:
@@ -90,7 +95,8 @@ node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what
   a hook block, the next finish on the unchanged page is allowed once without a round (a question to
   the user: the block says "just stop again"); other finishes on it block twice without a round
   ("nothing changed"), then each counts as one; a change starts that count again. Below the last
-  round: FAIL, fix, finish again. At the last round the gate says once "rounds used up": stop fixing,
+  round: fix the FAIL, run the quick gate after each correction, then run the full gate once the
+  quick gate reports 0 FAIL. At the last round the gate says once "rounds used up": stop fixing,
   put the open FAILs in the report, finish. Every later finish is allowed. A PASS, and the last
   round's OPEN, rename `build.json` to `build.done.json`, so a later deal starts a build of its own.
 - **When the user ends it.** Only when the user tells you to stop, or to ship the page as it is:
@@ -109,7 +115,8 @@ node <skill>/scripts/gate.mjs --start index.html --kind <kind> --category "<what
 ## The manual gate
 
 ```bash
-node <skill>/scripts/gate.mjs index.html
+node <skill>/scripts/gate.mjs --quick index.html
+node <skill>/scripts/gate.mjs index.html # to close, once quick reports 0 FAIL
 ```
 
 Its last line is exactly one of:
@@ -125,8 +132,8 @@ GATE: OFF (no build active)
 GATE: DONE (<the user's words>)      after --done
 ```
 
-PASS: finish. FAIL: fix what it lists and run it again. OPEN: stop fixing; the open FAILs and the waivers
-go in the report. QUICK: a look between rounds, never the last line of a build. SETUP (no page yet, a
+PASS: finish. FAIL: fix what it lists and run with `--quick` again. OPEN: stop fixing; the open FAILs and the waivers
+go in the report. QUICK: fix any FAILs and repeat, or run the full gate if there are 0 FAIL and all checks ran. SETUP (no page yet, a
 framework's source shell, a page that is not local): arm what a browser can open (`--start`, above) and
 run it again. ERROR (the checks themselves could not run) or OFF (no build armed here): put the line in
 the report and finish; do not rerun. Above the line: every open FAIL with where it is and the fix, every
