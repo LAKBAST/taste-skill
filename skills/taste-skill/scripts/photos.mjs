@@ -157,14 +157,19 @@ const TERMS = [
   [/caf[eé]|coffee|espresso|roast/i, ['coffee shop interior', 'espresso machine', 'coffee roaster', 'cafe interior']],
   [/florist|flower|bouquet/i, ['florist shop', 'flower bouquet', 'flower market']],
 ];
-const termsFor = (word) => { const hit = TERMS.find(([re]) => re.test(String(word || ''))); return hit ? hit[1] : []; };
+const termsFor = (word) => lib.trades[sectorOf(word)]?.search || TERMS.find(([re]) => re.test(String(word || '')))?.[1] || [];
 
 // a brief's word for its trade
 // no trade: a business whose subject the library cannot show without passing another's work as its own
-const NONE = /ceramic|potter|restaurant|bistro|brasserie|trattoria|pizzeria|sushi|patisserie|jewel|(?:gold|silver|lock|word|copper|tin|white|gun)smith|tattoo|salon|barber|hairdress|nail|tailor|gallery|museum|gym\b|fitness|dentist|\bvet\b/i;
+const NONE = /ceramic|potter|restaurant|bistro|brasserie|trattoria|pizzeria|sushi|patisserie|jewel|(?:gold|silver|lock|word|copper|tin|white|gun)smith|tattoo|salon|hairdress|nail|tailor|gallery|museum|gym\b|fitness|dentist|\bvet\b/i;
 // a thing that is made and sold: its own photographs or its object, never stock (a shop, rental or repair of every make is a place)
 const OBJECT = /maker|manufactur|device|hardware|gadget|furniture|appliance|scooter|e-?bike|skateboard|sneaker|shoe|boots?\b|backpack|\bbags?\b|luggage|chair|sofa|\btables?\b|lamp|lighting|headphone|speaker|watch|eyewear|glasses|bottle|apparel|clothing|garment|cosmetic|skincare|candle|\btoys?\b|instrument|guitar|camera|drone|kettle|knife|knives|cookware|tableware|\bmugs?\b|helmet|snowboard|surfboard|\bkit\b/i;
 const PLACE_WORD = /shop|store|rental|hire|repair|boutique/i;
+const SECTOR_ALIASES = [
+  [/\bgarage\b|(?:car|van|auto(?:motive|mobile)?) (?:repair|workshop|mechanic)|taller mec[aá]nico/i, 'garage'],
+  [/barber/i, 'barber'],
+];
+const sectorOf = (word) => SECTOR_ALIASES.find(([re]) => re.test(String(word || '')))?.[1];
 const ALIAS = [
   [/bakery|bakehouse|boulangerie|\bbaker\b|sourdough|\bbread\b/i, 'bakery'], [/florist|flower ?(?:shop|stall)|bouquet/i, 'florist'],
   [/caf[eé]|coffee|espresso|roast/i, 'cafe'], [/guest ?house|hotel|inn\b|lodge|hostel|cabin|b&b|bed and breakfast|holiday (?:home|rooms?)|stay/i, 'hotel'],
@@ -177,6 +182,8 @@ const NO_TRADE = (word) => `no trade for "${word}": the library holds ${Object.k
 function tradeOf(word) {
   if (!word || word === true) die('name a trade: --trade ' + Object.keys(lib.trades).join('|') + ' (a physical product without photographs: --product-without-photos)');
   if (lib.trades[word]) return word;
+  const sector = sectorOf(word);
+  if (sector) return sector;
   if (NONE.test(word)) die(NO_TRADE(word));
   if (OBJECT.test(word) && !PLACE_WORD.test(word)) return '__product';
   const hit = ALIAS.find(([re]) => re.test(word));
@@ -189,7 +196,7 @@ function tradeOf(word) {
 const norm = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const NORTH = /iceland|norw|fjord|faroe|lofoten|svalbard|greenland|lapland|arctic|nordic|scandinav|finland|sweden|shetland|orkney|hebrides|alaska|yukon/;
 // trades whose pages have slots for the client's own rooms, products or dishes: a mood-only picture never goes there
-const SLOTTED = new Set(['cafe', 'hotel', 'bike', 'food', 'shop', 'farm', 'wine', 'bar', 'bakery', 'florist', 'workshop']);
+const SLOTTED = new Set(['cafe', 'hotel', 'bike', 'food', 'shop', 'farm', 'wine', 'bar', 'bakery', 'florist', 'workshop', 'garage', 'barber']);
 // the craft a workshop brief names: a smith's page is only ever dealt a smithy, a weaver's a loom
 const CRAFTS = [['smith', /\bblacksmith|\bsmith(?:y|ing|s)?\b|forge|farrier|metal ?work|iron ?work/i], ['weaving', /weav|\bloom\b|textile|tapestry|yarn/i], ['printing', /letterpress|printing press|printer|type ?setting|typograph/i],
   ['wood', /wood|joiner|carpent|cabinet|timber/i], ['instrument', /luthier|violin|guitar maker|lutherie/i], ['bookbinding', /bookbind|bindery|binderies/i]];

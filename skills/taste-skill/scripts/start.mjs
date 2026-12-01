@@ -14,7 +14,7 @@
       own logo or photographs, said on plan line 2 with the one sentence on why the palette fits the trade.
       A place is dealt one serif, one plain sans and one soft sans, the trade's group first. Add --axis when
       the hero is a word or editorial one: it keeps only faces with a weight or width axis.
-      Trades: cafe, bakery, restaurant, hotel, wellness, studio, workshop, wedding, retail, law, clinic,
+      Trades: cafe, bakery, restaurant, hotel, wellness, studio, workshop, garage, barber, wedding, retail, law, clinic,
       agency, saas, devtool, fintech, ai, game, hardware, consumer-product (a brief's word works too:
       guesthouse, yoga studio, bike shop, florist, dentist, developer tool).
       Besides the --history file, the deals can be shared across folders: set TASTE_SKILL_RECENT=<file> and the
@@ -102,7 +102,7 @@ function writeRecent(r) {
 
 // ---------------------------------------------------------------- trades
 // library/palettes.json gives each palette the trades it is made for; --trade deals those first
-const TRADES = ['cafe', 'bakery', 'restaurant', 'hotel', 'wellness', 'studio', 'workshop', 'wedding', 'retail', 'law', 'clinic',
+const TRADES = ['cafe', 'bakery', 'restaurant', 'hotel', 'wellness', 'studio', 'workshop', 'garage', 'barber', 'wedding', 'retail', 'law', 'clinic',
   'agency', 'saas', 'devtool', 'fintech', 'ai', 'game', 'hardware', 'consumer-product'];
 // a brief's word for its trade, the first rule that matches wins
 const TRADE_WORDS = [
@@ -112,7 +112,8 @@ const TRADE_WORDS = [
   [/yoga|pilates|spa\b|sauna|massage|wellness|retreat|gym|fitness|bath ?house/i, 'wellness'],
   [/dentist|dental|clinic|physio|therap|doctor|medical|\bvet\b|optician|pharmac/i, 'clinic'],
   [/\blaw\b|\blaw ?firm|lawyer|solicitor|notary|legal|attorney|accountan|tax advis/i, 'law'],
-  [/bike ?shop|repair|workshop|smith|joiner|carpent|\bfitters?\b|forge|garage|mechanic|letterpress|weav/i, 'workshop'],
+  [/\bgarage\b|(?:car|van|auto(?:motive|mobile)?) (?:repair|workshop|mechanic)|taller mec[aá]nico/i, 'garage'], [/barber/i, 'barber'],
+  [/bike ?shop|repair|workshop|smith|joiner|carpent|\bfitters?\b|forge|mechanic|letterpress|weav/i, 'workshop'],
   [/potter|ceramic|photo(?:graphy)? studio|studio/i, 'studio'],
   // an estate, travel or insurance agent is a service business, never an AI product
   [/agency|consult|architect|design firm|branding|marketing|\b(?:estate|travel|letting|insurance|property|recruitment|talent|booking) agents?\b|realtor|real estate/i, 'agency'],
@@ -125,10 +126,10 @@ const TRADE_WORDS = [
 ];
 // the kind a trade is when --page is left out (a yoga or pottery studio people visit is a place: pass --page place)
 const TRADE_PAGE = { cafe: 'place', bakery: 'place', restaurant: 'place', hotel: 'place', wellness: 'place', studio: 'service',
-  workshop: 'place', wedding: 'service', retail: 'place', law: 'service', clinic: 'service', agency: 'service', saas: 'software',
+  workshop: 'place', garage: 'place', barber: 'place', wedding: 'service', retail: 'place', law: 'service', clinic: 'service', agency: 'service', saas: 'software',
   devtool: 'software', fintech: 'software', ai: 'software', game: 'gaming', hardware: 'tech', 'consumer-product': 'product' };
 const TRADE_NAME = { cafe: 'a cafe', bakery: 'a bakery', restaurant: 'a restaurant', hotel: 'a hotel or guesthouse', wellness: 'a wellness or yoga studio',
-  studio: 'a studio', workshop: 'a workshop', wedding: 'a wedding business', retail: 'a shop', law: 'a law firm', clinic: 'a clinic', agency: 'an agency',
+  studio: 'a studio', workshop: 'a workshop', garage: 'a vehicle repair garage', barber: 'a barber shop', wedding: 'a wedding business', retail: 'a shop', law: 'a law firm', clinic: 'a clinic', agency: 'an agency',
   saas: 'a software product', devtool: 'a developer tool', fintech: 'a fintech product', ai: 'an AI product', game: 'a game', hardware: 'hardware',
   'consumer-product': 'a consumer product' };
 const tradeArg = opt('trade');
