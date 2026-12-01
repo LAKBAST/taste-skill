@@ -284,6 +284,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename, extname, relative, sep, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
+import { readClientMoments } from './client.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const argv = process.argv.slice(2);
@@ -396,7 +397,10 @@ const MOMENT_PAGES = (() => {
   try { for (const m of JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'moments', 'index.json'), 'utf8')).moments || []) o[m.id] = { pages: m.retired ? [] : m.pages || [] }; } catch {}
   return o;
 })();
-const momentFits = (m, kind) => { const x = MOMENT_PAGES[m.id]; return !!x && x.pages.includes(kind) && !(m.id === 'picture-develops' && /print/i.test(m.look || '')); };
+const momentFits = (m, kind) => {
+  const x = MOMENT_PAGES[m.id];
+  return CLIENT_MOMENTS.has(m.id) || (!!x && x.pages.includes(kind) && !(m.id === 'picture-develops' && /print/i.test(m.look || '')));
+};
 // 6 colours or more with detail under 0.2%: a smooth gradient with nothing on it (lines, text, halftone and
 // photographs score about 0.5% and up)
 const SMOOTH_MAX = 0.002;
@@ -4534,6 +4538,11 @@ const modOff = (M) => MOD_FLAGS.get(M.id).skip || (quick && M.quick === false);
 // the copy checks' terms (from a study of fifteen sites): what is sold, for whom, where, the product names, the main action
 const CATEGORY = opt('category', ''), AUDIENCE = opt('audience', ''), PLACE = opt('place', ''), PRODUCTS = opt('products', ''), PRIMARY = opt('primary', '');
 const KNOWN = has('known-brand');
+// The gate passes its snapshot of client.json so it matches the cached check's inputs.
+const clientMomentsArg = opt('client-moments', null);
+let CLIENT_MOMENTS;
+try { CLIENT_MOMENTS = new Set(clientMomentsArg === null ? readClientMoments() : clientMomentsArg.split(',').filter(Boolean)); }
+catch (e) { console.error(e.message); process.exit(2); }
 // the page's type (SKILL.md step 1): software, product, place or service; without --type, read from --category or the title
 // (--page is its documented name, CK-03; --type is kept)
 const PAGE_FLAG = opt('page', ''), TYPE_ONLY = opt('type', ''), TYPE_FLAG = PAGE_FLAG || TYPE_ONLY;
