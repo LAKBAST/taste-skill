@@ -3,10 +3,10 @@
   taste-skill gate.mjs - the finish gate: a build may not end while fixable FAILs remain.
 
     node <skill>/scripts/gate.mjs --start <page.html | http://localhost:5173/> [--root dist] [--kind <kind>]
-         [--category "<what is sold>"] [--primary "<main action>"] [--rounds 3] [--new]
+         [--category "<what is sold>"] [--primary "<main action>"] [--address-allow "a|b"] [--rounds 3] [--new]
         arm the gate for a build in this folder; on a build that is still open it only updates what is checked
-        (page, url, root, kind, category, primary) and keeps its rounds; --new starts a new build anyway
-    node <skill>/scripts/gate.mjs [page.html | url] [--root ..] [--kind ..] [--category ..] [--primary ..]
+        (page, url, root, kind, category, primary, address-allow) and keeps its rounds; --new starts a new build anyway
+    node <skill>/scripts/gate.mjs [page.html | url] [--root ..] [--kind ..] [--category ..] [--primary ..] [--address-allow "a|b"]
         the manual gate: run the checks, print the open FAILs (a page or flag given here is stored for the hook)
     node <skill>/scripts/gate.mjs --hook claude|codex|antigravity   the same as an agent's Stop hook (stdin: the hook JSON)
          [--quick] [--profile <chrome dir>]
@@ -92,13 +92,14 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readClientMoments } from './client.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 const here = path.dirname(SELF);
 const SKILL = path.join(here, '..');
 const GATE = `node "${SELF}"`;
 const args = process.argv.slice(2);
-const VALUE = new Set(['hook', 'rounds', 'profile', 'root', 'kind', 'page', 'category', 'primary', 'done']);
+const VALUE = new Set(['hook', 'rounds', 'profile', 'root', 'kind', 'page', 'category', 'primary', 'done', 'address-allow']);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const str = k => { const v = opt(k); return typeof v === 'string' && v.trim() ? v.trim() : null; };
 const has = k => args.includes('--' + k);
@@ -111,6 +112,8 @@ const HOOK = opt('hook', null);
 const MODES = { claude: 'block', codex: 'block', antigravity: 'continue' };
 if (HOOK !== null && !MODES[HOOK]) { console.error('gate: --hook takes claude, codex or antigravity'); process.exit(HOOK === true ? 2 : 0); }
 const QUICK = has('quick'), START = has('start');
+const addressAllowArg = opt('address-allow');
+if (addressAllowArg === true) { console.error('gate: --address-allow needs a list such as "a|b" (or an empty string to clear it)'); process.exit(HOOK ? 0 : 2); }
 const T0 = Date.now(), BUDGET = 570000; // 9.5 min: under the 10 min a hook may take
 const MAX_WAIVERS = 5, TOP = 8, IDLE = 2, EXTRA = 4, RECENT = 30, DAY = 864e5;
 const KINDS = /^(tech|software|gaming|product|place|service)$/;
@@ -490,7 +493,8 @@ async function browserChecks(target, proj, opts, gateDir) {
     const prof = freshProfile('consistency'), out = path.join(gateDir, 'consistency'), t = Date.now();
     try { fs.rmSync(path.join(out, 'rendered.html'), { force: true }); } catch { /* none */ }
     const argv = [target, '--quick', '--widths', widths, '--json', '--profile', prof, '--out', out, ...root,
-      ...(opts.kind ? ['--page', opts.kind] : []), ...(opts.category ? ['--category', opts.category] : []), ...(opts.primary ? ['--primary', opts.primary] : [])];
+      ...(opts.kind ? ['--page', opts.kind] : []), ...(opts.category ? ['--category', opts.category] : []), ...(opts.primary ? ['--primary', opts.primary] : []),
+      ...(opts.addressAllow ? ['--address-allow', opts.addressAllow] : []), '--client-moments', opts.clientMoments.join(',')];
     const r = await run(path.join(here, 'consistency.mjs'), argv, proj, 420000, [prof]);
     rmProfile(prof); res.seconds.consistency = Math.round((Date.now() - t) / 1000);
     const rep = parseJson(r.out) || readJson(path.join(out, 'report.json'), null);
@@ -617,6 +621,7 @@ function applyFlags(m) {
   if (str('root')) m.root = slash(path.relative(projDir, path.resolve(base, str('root')))) || '.';
   if (kindArg()) m.kind = kindArg();
   for (const k of ['category', 'primary']) if (str(k)) m[k] = str(k);
+  if (addressAllowArg !== undefined) m.addressAllow = addressAllowArg;
   return m;
 }
 
@@ -656,7 +661,7 @@ const save = () => { state.at = new Date().toISOString(); writeJson(stateFile, s
 if (!HOOK && !QUICK) {
   if (opt('rounds') !== undefined) console.log('gate: --rounds is set when a build starts (--start --rounds N); ignored here');
   // a page or flag named here is what the hook checks too
-  if (positional || str('root') || kindArg() || str('category') || str('primary')) { marker = applyFlags({ ...marker }); if (!recovered) { try { writeJson(markerFile, marker); } catch { /* read-only: this run only */ } } }
+  if (positional || str('root') || kindArg() || str('category') || str('primary') || addressAllowArg !== undefined) { marker = applyFlags({ ...marker }); if (!recovered) { try { writeJson(markerFile, marker); } catch { /* read-only: this run only */ } } }
 }
 state.marker = marker;
 // a hook stop before the gate's first run by hand in this build: never a round, and its blocks have a ledger of their own
@@ -703,7 +708,8 @@ if (HOOK) {
 const print = HOOK ? () => {} : (...a) => console.log(...a);
 const HOW = `${GATE} --start <page.html> (a framework build: --start http://localhost:<port>/ with its dev server running, or --start dist/index.html --root dist after a build), then ${GATE}`;
 const P = findPage(projDir, marker);
-let html = '', setup = null;
+let html = '', setup = null, clientError = null;
+let clientMoments = [];
 if (!P) setup = `no page was found in ${projDir}`;
 else if (P.url && !isLocalUrl(P.url)) setup = `${P.url} is not local: ${NOT_LOCAL}`;
 else if (P.file) {
@@ -714,22 +720,31 @@ else if (P.file) {
   // an agent that stops on a question before the page has sections
   else if (HOOK && !/<main\b|<section\b/i.test(html) && !/<script\b[^>]*type\s*=\s*["']?module|<div\b[^>]*\bid\s*=\s*["']?(root|app|__next|svelte)\b/i.test(html)) setup = `${rp} has no <main> or <section> yet`;
 }
+if (!setup) { try { clientMoments = readClientMoments(projDir); } catch (e) { setup = clientError = e.message; } }
 if (setup) {
   if (HOOK) {
     if (state.setupTold) allow(setup + '; told once, stop allowed');
     state.setupTold = true;
-    block(`tasteskill gate: a build is active in ${projDir}, but ${setup}, so nothing was checked. If you are stopping to ask the user something, just stop again. Otherwise run ${HOW}, and fix what it lists.`);
+    const fix = clientError ? 'fix .taste-skill/client.json and run the gate again' : `run ${HOW}, and fix what it lists`;
+    block(`tasteskill gate: a build is active in ${projDir}, but ${setup}, so nothing was checked. If you are stopping to ask the user something, just stop again. Otherwise ${fix}.`);
   }
   // not a crash: the armed target is wrong or not there yet; arm the right one and run the gate again
-  console.log(`gate: ${setup}. Run ${HOW}.`);
-  console.log(`GATE: SETUP (${!P ? 'no page' : P.url ? 'not a local page' : 'the page cannot be checked as a file'}; arm the right target and run again)`); process.exit(3);
+  if (clientError) {
+    console.log(`gate: ${clientError}`);
+    console.log('GATE: SETUP (fix .taste-skill/client.json and run again)');
+  } else {
+    console.log(`gate: ${setup}. Run ${HOW}.`);
+    console.log(`GATE: SETUP (${!P ? 'no page' : P.url ? 'not a local page' : 'the page cannot be checked as a file'}; arm the right target and run again)`);
+  }
+  process.exit(3);
 }
 
 const target = P.url || P.file;
 const relPage = P.url || slash(path.relative(projDir, P.file));
 const root = typeof marker.root === 'string' && marker.root ? path.resolve(projDir, marker.root) : null;
 const kind = (html && kindOf(html)) || (KINDS.test(marker.kind || '') ? marker.kind : '') || '';
-const opts = { kind, root, category: typeof marker.category === 'string' ? marker.category : '', primary: typeof marker.primary === 'string' ? marker.primary : '' };
+const opts = { kind, root, category: typeof marker.category === 'string' ? marker.category : '', primary: typeof marker.primary === 'string' ? marker.primary : '',
+  addressAllow: (!HOOK && QUICK ? addressAllowArg : undefined) ?? (typeof marker.addressAllow === 'string' ? marker.addressAllow : ''), clientMoments };
 const walked = P.file ? walk(P.file, root || path.dirname(P.file)) : [];
 const files = [...new Set([...walked, ...(P.url || fs.existsSync(path.join(projDir, 'package.json')) ? sourceFiles(projDir) : [])])];
 // the page, what it loads and what the checks are told; waivers are applied after the checks, so a new waiver needs no new run
